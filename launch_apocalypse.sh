@@ -1,0 +1,20 @@
+#!/bin/bash
+clear
+echo ""
+echo "    ██╗   ██╗███████╗ ██████╗████████╗██╗  ██╗██╗██╗   ██╗███████╗"
+echo "    ██║   ██║██╔════╝██╔════╝╚══██╔══╝██║  ██║██║██║   ██║██╔════╝"
+echo "    ██║   ██║█████╗  ██║        ██║   ███████║██║██║   ██║█████╗  "
+echo "    ╚██╗ ██╔╝██╔══╝  ██║        ██║   ██╔══██║██║╚██╗ ██╔╝██╔══╝  "
+echo "     ╚████╔╝ ███████╗╚██████╗   ██║   ██║  ██║██║ ╚████╔╝ ███████╗"
+echo "      ╚═══╝  ╚══════╝ ╚═════╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝  ╚══════╝"
+echo "                    APOCALYPSE MODE v4.0"
+echo "                         Creator: BeduSec"
+echo ""
+echo "⚠️  WARNING: SINGLE-INPUT TOTAL ANNIHILATION MODE ⚠️"
+echo ""
+echo "[+] Starting VECTHIVE Apocalypse..."
+echo "[+] Web Interface: http://127.0.0.1:8787"
+echo "[+] Input target URL -> Complete destruction"
+echo "[+] Press Ctrl+C to stop"
+echo ""
+python3 vecthive_nuclear.py
