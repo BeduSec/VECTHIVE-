@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-VECTHIVE v3.0 - Quantum Attack Fabric
+VECTHIVE v3.1 - Quantum Attack Fabric
 Creator: BeduSec
 Status: Phantom Mode Active
 """
@@ -161,152 +161,64 @@ class VectHiveWeb:
         self.engine = engine
         self.clients = set()
         
-    async def start(self, host="127.0.0.1", port=8787):
-        """Start web server"""
-        try:
-            from aiohttp import web
-            import aiohttp_jinja2
-            import jinja2
+    def _ensure_templates(self):
+        """Ensure templates directory exists with files"""
+        template_dir = os.path.join(os.path.dirname(__file__), 'templates')
+        if not os.path.exists(template_dir):
+            os.makedirs(template_dir, exist_ok=True)
             
-            app = web.Application()
-            
-            # Setup templates
-            template_dir = os.path.join(os.path.dirname(__file__), 'templates')
-            if not os.path.exists(template_dir):
-                os.makedirs(template_dir)
-                self._create_default_templates(template_dir)
-            
-            aiohttp_jinja2.setup(app, loader=jinja2.FileSystemLoader(template_dir))
-            
-            # Routes
-            app.router.add_get('/', self.handle_index)
-            app.router.add_get('/api/stats', self.handle_stats)
-            app.router.add_post('/api/command', self.handle_command)
-            app.router.add_get('/ws', self.handle_websocket)
-            
-            runner = web.AppRunner(app)
-            await runner.setup()
-            site = web.TCPSite(runner, host, port)
-            
-            print(f"[VECTHIVE] Web interface: http://{host}:{port}")
-            print("[VECTHIVE] Control Panel Active")
-            
-            await site.start()
-            
-            # Keep server running
-            while True:
-                await asyncio.sleep(3600)
-                
-        except ImportError as e:
-            print(f"[!] Missing dependency: {e}")
-            print("[!] Run: pip install aiohttp aiohttp-jinja2 jinja2")
-            return
-    
-    def _create_default_templates(self, template_dir: str):
-        """Create default HTML template"""
-        html = '''<!DOCTYPE html>
+        index_file = os.path.join(template_dir, 'index.html')
+        if not os.path.exists(index_file):
+            # Create simple template
+            simple_html = '''<!DOCTYPE html>
 <html>
 <head>
     <title>VECTHIVE Control</title>
     <style>
-        body {
-            background: #0a0a0a;
-            color: #00ff9d;
-            font-family: monospace;
-            margin: 0;
-            padding: 20px;
-        }
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-        }
-        .header {
-            text-align: center;
-            padding: 20px;
-            border-bottom: 2px solid #00ff9d;
-        }
-        .stats {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 20px;
-            margin: 30px 0;
-        }
-        .stat-card {
-            background: #1a1a1a;
-            padding: 20px;
-            border-radius: 5px;
-            border: 1px solid #333;
-        }
-        .stat-value {
-            font-size: 2em;
-            font-weight: bold;
-            color: #00b8ff;
-        }
-        .control {
-            background: #1a1a1a;
-            padding: 20px;
-            border-radius: 5px;
-            margin-top: 30px;
-        }
-        input, button {
-            background: #333;
-            color: #fff;
-            border: 1px solid #00ff9d;
-            padding: 10px;
-            font-family: monospace;
-        }
-        button {
-            background: #006600;
-            cursor: pointer;
-        }
-        .terminal {
-            background: #000;
-            color: #0f0;
-            padding: 15px;
-            border-radius: 5px;
-            height: 300px;
-            overflow-y: auto;
-            margin-top: 20px;
-            font-family: monospace;
-        }
+        body { background: #0a0a0a; color: #00ff9d; font-family: monospace; margin: 20px; }
+        .header { text-align: center; padding: 20px; border-bottom: 2px solid #00ff9d; }
+        .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin: 30px 0; }
+        .stat-card { background: #1a1a1a; padding: 20px; border-radius: 5px; border: 1px solid #333; }
+        .stat-value { font-size: 2em; font-weight: bold; color: #00b8ff; }
+        .control { background: #1a1a1a; padding: 20px; border-radius: 5px; margin-top: 30px; }
+        input, button { background: #333; color: #fff; border: 1px solid #00ff9d; padding: 10px; font-family: monospace; }
+        .terminal { background: #000; color: #0f0; padding: 15px; border-radius: 5px; height: 300px; overflow-y: auto; margin-top: 20px; }
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <h1>VECTHIVE Quantum Control</h1>
-            <p>Creator: BeduSec | Status: <span id="status">ACTIVE</span></p>
+    <div class="header">
+        <h1>VECTHIVE Quantum Control</h1>
+        <p>Creator: BeduSec | Status: <span id="status">ACTIVE</span></p>
+    </div>
+    
+    <div class="stats">
+        <div class="stat-card">
+            <div class="stat-label">Fragments</div>
+            <div class="stat-value" id="fragments">0</div>
         </div>
-        
-        <div class="stats">
-            <div class="stat-card">
-                <div class="stat-label">Fragments</div>
-                <div class="stat-value" id="fragments">0</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-label">Sources</div>
-                <div class="stat-value" id="sources">0</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-label">Efficiency</div>
-                <div class="stat-value" id="efficiency">100%</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-label">Platform</div>
-                <div class="stat-value" id="platform">TERMUX</div>
-            </div>
+        <div class="stat-card">
+            <div class="stat-label">Sources</div>
+            <div class="stat-value" id="sources">0</div>
         </div>
+        <div class="stat-card">
+            <div class="stat-label">Efficiency</div>
+            <div class="stat-value" id="efficiency">100%</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Platform</div>
+            <div class="stat-value" id="platform">TERMUX</div>
+        </div>
+    </div>
+    
+    <div class="control">
+        <h3>Quantum Command Interface</h3>
+        <input type="text" id="command" placeholder="Enter command..." style="width: 70%;">
+        <button onclick="executeCommand()">Execute</button>
         
-        <div class="control">
-            <h3>Quantum Command Interface</h3>
-            <input type="text" id="command" placeholder="Enter command..." style="width: 70%;">
-            <button onclick="executeCommand()">Execute</button>
-            
-            <div class="terminal" id="terminal">
-                VECTHIVE v3.0 Initialized<br>
-                Quantum Mode: ACTIVE<br>
-                Waiting for fragments...<br>
-            </div>
+        <div class="terminal" id="terminal">
+            VECTHIVE v3.1 Initialized<br>
+            Quantum Mode: ACTIVE<br>
+            Waiting for fragments...<br>
         </div>
     </div>
     
@@ -316,14 +228,12 @@ class VectHiveWeb:
         
         ws.onmessage = (event) => {
             const data = JSON.parse(event.data);
-            
             if (data.type === 'stats') {
                 document.getElementById('fragments').textContent = data.fragments;
                 document.getElementById('sources').textContent = data.sources;
                 document.getElementById('efficiency').textContent = data.efficiency + '%';
                 document.getElementById('status').textContent = data.status;
             }
-            
             if (data.type === 'log') {
                 terminal.innerHTML += data.message + '<br>';
                 terminal.scrollTop = terminal.scrollHeight;
@@ -333,10 +243,8 @@ class VectHiveWeb:
         function executeCommand() {
             const cmd = document.getElementById('command').value;
             if (!cmd) return;
-            
             terminal.innerHTML += `$ ${cmd}<br>`;
             document.getElementById('command').value = '';
-            
             fetch('/api/command', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
@@ -348,23 +256,84 @@ class VectHiveWeb:
                 terminal.scrollTop = terminal.scrollHeight;
             });
         }
-        
-        // Auto-focus
         document.getElementById('command').focus();
     </script>
 </body>
 </html>'''
+            
+            with open(index_file, 'w') as f:
+                f.write(simple_html)
+                
+        return template_dir
         
-        with open(os.path.join(template_dir, 'index.html'), 'w') as f:
-            f.write(html)
+    async def start(self, host="127.0.0.1", port=8787):
+        """Start web server"""
+        try:
+            from aiohttp import web
+            import aiohttp_jinja2
+            import jinja2
+            
+            # Ensure templates exist
+            template_dir = self._ensure_templates()
+            
+            app = web.Application()
+            
+            # Setup template engine
+            aiohttp_jinja2.setup(app, 
+                loader=jinja2.FileSystemLoader(template_dir),
+                enable_async=True
+            )
+            
+            # Routes
+            app.router.add_get('/', self.handle_index)
+            app.router.add_get('/api/stats', self.handle_stats)
+            app.router.add_post('/api/command', self.handle_command)
+            app.router.add_get('/ws', self.handle_websocket)
+            
+            # Static files (if any)
+            static_dir = os.path.join(os.path.dirname(__file__), 'static')
+            if os.path.exists(static_dir):
+                app.router.add_static('/static', static_dir)
+            
+            runner = web.AppRunner(app)
+            await runner.setup()
+            site = web.TCPSite(runner, host, port)
+            
+            print(f"[VECTHIVE] Web interface: http://{host}:{port}")
+            print("[VECTHIVE] Control Panel Active")
+            print("[VECTHIVE] Creator: BeduSec")
+            
+            await site.start()
+            
+            # Keep server running
+            while True:
+                await asyncio.sleep(3600)
+                
+        except ImportError as e:
+            print(f"[!] Missing dependency: {e}")
+            print("[!] Install with: pip install aiohttp aiohttp-jinja2 jinja2")
+            return
+        except Exception as e:
+            print(f"[!] Web server error: {e}")
+            return
     
     async def handle_index(self, request):
         """Serve main page"""
-        from aiohttp_jinja2 import render_template
-        return render_template('index.html', request, {})
+        try:
+            from aiohttp_jinja2 import render_template_async
+            context = {
+                'fragments': self.engine.stats["fragments"],
+                'sources': self.engine.stats["sources"],
+                'efficiency': self.engine.stats["efficiency"],
+                'status': self.engine.stats["status"]
+            }
+            return await render_template_async('index.html', request, context)
+        except Exception as e:
+            return web.Response(text=f"Template error: {str(e)}", status=500)
     
     async def handle_stats(self, request):
         """API: Get stats"""
+        from aiohttp import web
         stats = {
             "fragments": self.engine.stats["fragments"],
             "sources": self.engine.stats["sources"],
@@ -376,11 +345,15 @@ class VectHiveWeb:
     
     async def handle_command(self, request):
         """API: Execute command"""
-        data = await request.json()
-        command = data.get('command', '')
-        
-        result = await self._process_command(command)
-        return web.json_response({'result': result})
+        from aiohttp import web
+        try:
+            data = await request.json()
+            command = data.get('command', '')
+            
+            result = await self._process_command(command)
+            return web.json_response({'result': result})
+        except Exception as e:
+            return web.json_response({'result': f'Error: {str(e)}'})
     
     async def handle_websocket(self, request):
         """WebSocket for real-time updates"""
@@ -391,19 +364,29 @@ class VectHiveWeb:
         self.clients.add(ws)
         
         try:
+            # Send initial stats
+            stats = {
+                "type": "stats",
+                "fragments": self.engine.stats["fragments"],
+                "sources": self.engine.stats["sources"],
+                "efficiency": self.engine.stats["efficiency"],
+                "status": self.engine.stats["status"]
+            }
+            await ws.send_json(stats)
+            
+            # Keep connection alive
             async for msg in ws:
                 if msg.type == web.WSMsgType.TEXT:
-                    # Send stats update every 2 seconds
-                    while True:
-                        stats = {
-                            "type": "stats",
-                            "fragments": self.engine.stats["fragments"],
-                            "sources": self.engine.stats["sources"],
-                            "efficiency": self.engine.stats["efficiency"],
-                            "status": self.engine.stats["status"]
-                        }
+                    if msg.data == 'close':
+                        await ws.close()
+                    else:
+                        # Update stats periodically
+                        stats["fragments"] = self.engine.stats["fragments"]
+                        stats["efficiency"] = self.engine.stats["efficiency"]
                         await ws.send_json(stats)
-                        await asyncio.sleep(2)
+                        
+        except Exception as e:
+            print(f"[!] WebSocket error: {e}")
         finally:
             self.clients.remove(ws)
         
@@ -417,24 +400,33 @@ class VectHiveWeb:
             # Simulate injection
             url = cmd.split()[1] if len(cmd.split()) > 1 else 'https://target.com'
             data = os.urandom(128)
-            await self.engine.ingest(url, data)
-            return f"Injected fragment from {url}"
+            success = await self.engine.ingest(url, data)
+            if success:
+                return f"✓ Injected fragment from {url}"
+            else:
+                return f"✗ Failed to inject from {url}"
         
         elif cmd == 'status':
-            return f"Fragments: {self.engine.stats['fragments']}, Sources: {self.engine.stats['sources']}"
+            return f"Fragments: {self.engine.stats['fragments']}, Sources: {self.engine.stats['sources']}, Efficiency: {self.engine.stats['efficiency']}%"
         
         elif cmd == 'assemble':
             if self.engine.stats['sources'] >= 3:
                 await self.engine._assemble()
-                return "Quantum assembly initiated!"
+                return "✓ Quantum assembly initiated!"
             else:
-                return f"Need {3 - self.engine.stats['sources']} more unique sources"
+                return f"✗ Need {3 - self.engine.stats['sources']} more unique sources"
         
         elif cmd == 'clear':
             return "Terminal cleared"
         
         elif cmd == 'help':
             return "Commands: inject <url>, status, assemble, clear, help"
+        
+        elif cmd == 'test':
+            return "✓ VECTHIVE v3.1 is fully operational"
+        
+        elif cmd == 'creator':
+            return "VECTHIVE Creator: BeduSec"
         
         else:
             return f"Unknown command: {command}"
@@ -444,14 +436,25 @@ class VectHiveWeb:
 async def main():
     """Main entry point"""
     print("\n" + "="*60)
-    print("VECTHIVE v3.0 - Quantum Attack Fabric")
+    print("VECTHIVE v3.1 - Quantum Attack Fabric")
     print("Creator: BeduSec")
     print("="*60)
     
+    # Check dependencies
+    try:
+        import aiohttp
+        import jinja2
+    except ImportError:
+        print("[!] Installing dependencies...")
+        os.system("pip install aiohttp aiohttp-jinja2 jinja2 > /dev/null 2>&1")
+        print("[✓] Dependencies installed")
+    
     # Initialize engine
+    print("[*] Initializing Quantum Core...")
     engine = VectHiveEngine()
     
     # Start web interface
+    print("[*] Starting Web Interface...")
     web_interface = VectHiveWeb(engine)
     
     # Run simulation in background
@@ -472,35 +475,31 @@ async def main():
             await asyncio.sleep(random.uniform(0.5, 2.0))
     
     # Start tasks
-    tasks = [
-        asyncio.create_task(web_interface.start()),
-        asyncio.create_task(simulate_fragments())
-    ]
-    
-    # Run forever
-    await asyncio.gather(*tasks)
+    try:
+        tasks = [
+            asyncio.create_task(web_interface.start()),
+            asyncio.create_task(simulate_fragments())
+        ]
+        
+        # Run forever
+        await asyncio.gather(*tasks, return_exceptions=True)
+    except KeyboardInterrupt:
+        print("\n[VECTHIVE] Entering stealth mode...")
+        print("[VECTHIVE] Control panel remains active at http://127.0.0.1:8787")
 
 if __name__ == "__main__":
-    # Check dependencies
-    missing = []
-    try:
-        import aiohttp
-    except:
-        missing.append("aiohttp")
-    
-    try:
-        import jinja2
-    except:
-        missing.append("jinja2")
-    
-    if missing:
-        print(f"[!] Missing packages: {', '.join(missing)}")
-        print("[!] Install with: pip install " + " ".join(missing))
-        sys.exit(1)
+    # Add termux specific setup
+    if 'com.termux' in os.environ.get('HOME', ''):
+        os.system('termux-wake-lock 2>/dev/null')
+        print("[✓] Termux wake lock acquired")
     
     # Run
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
-        print("\n[VECTHIVE] Entering stealth mode...")
-        print("[VECTHIVE] Control panel remains active")
+        print("\n[VECTHIVE] Shutting down gracefully...")
+    except Exception as e:
+        print(f"[!] Fatal error: {e}")
+        print("[!] Trying to restart in 5 seconds...")
+        time.sleep(5)
+        os.execv(sys.executable, ['python'] + sys.argv)

@@ -1,0 +1,6 @@
+#!/bin/bash
+echo "[VECTHIVE] Starting Quantum Attack Fabric v3.0"
+echo "[VECTHIVE] Creator: BeduSec"
+echo "[VECTHIVE] Web Interface: http://127.0.0.1:8787"
+echo ""
+python3 vecthive.py
