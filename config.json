@@ -1,0 +1,17 @@
+{
+    "version": "3.0",
+    "creator": "BeduSec",
+    "quantum_mode": true,
+    "assembly_threshold": 3,
+    "web_port": 8787,
+    "stealth_level": "maximum",
+    "persistence": true,
+    "auto_update": true,
+    "injection_targets": [
+        "*.google-analytics.com",
+        "*.cloudflare.com",
+        "*.bootstrapcdn.com",
+        "*.jquery.com",
+        "*.googletagmanager.com"
+    ]
+}
